@@ -22,7 +22,7 @@
 <p id="labNotice" role="status">Open a saved project or record up to three minutes. Your audio stays on this device.</p>
 <div id="editor" hidden>
 <div class="bar"><input id="takeName" aria-label="Take name" maxlength="80"><button id="exportTest">Export project</button><span class="help" id="saveState"></span></div>
-<div class="well">
+<div class="bar"><button id="mix" class="on">Pad on</button><button id="solo">▶ Pad only</button><label>Pad volume <input type="range" id="mixVol" max="100" value="28"></label><span id="mixInfo"></span><button id="midi">Export pad MIDI</button></div><div class="well">
 <div class="bar"><button class="primary" id="playRef">▶ Play</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select><button id="backRef">−50 ms</button><button id="nextRef">+50 ms</button><span id="readout"></span><span id="analyseState"></span></div>
 <div id="nowTracks"></div>
 <canvas id="graph" aria-label="Scroll through audio, detected chords, your harmony and pad cues"></canvas>
@@ -36,11 +36,12 @@
 <div id="result"></div><div id="errorsRef" class="list"></div></details>
 <p class="help">Export a backup to keep your recording and edits together.</p></div></section>
 <main class="workspace">
+<section class="control" id="takeLab" hidden style="grid-column:1/-1"><strong id="takeTitle"></strong><div class="bar"><button class="primary" id="mixLab">▶ Take + pad</button><button id="soloLab">▶ Pad only</button><span id="labCue"></span><button id="labMidi">Export pad MIDI</button><button id="editTake">Edit cues</button></div><small>Use Pad volume under Accompaniment to adjust this take.</small></section>
 <section class="stage" id="stage"><video class="video" id="video" playsinline muted autoplay></video><div class="art"><svg viewBox="0 0 500 280" fill="none" aria-hidden="true"><circle cx="250" cy="140" r="115" stroke="#99d7a2" stroke-opacity=".16" stroke-width="1.5"/><circle cx="250" cy="140" r="91" stroke="#99d7a2" stroke-opacity=".18"/><circle cx="250" cy="140" r="64" stroke="#99d7a2" stroke-opacity=".2"/><path d="M0 141 C60 141 70 130 100 140 S142 166 172 141 S198 78 218 141 S240 205 260 141 S282 75 303 141 S333 165 355 141 S405 123 430 141 S470 141 500 141" stroke="#b8e5c0" stroke-width="2.5" stroke-linecap="round"/></svg><p>Live performance</p></div><div class="shade"></div><div class="topstrip"><span class="pill"><span id="liveDot" class="dot"></span><span id="mode">READY</span></span><span class="pill" id="recordBadge" hidden>● REC</span></div><div class="panel"><span class="label">Detected chord</span><div class="chord" id="chord">—</div><div id="notes">Waiting for notes</div><div id="family"></div><div id="alts"></div><div class="conf"><i id="confidence"></i></div><div class="status"><span id="confText">Waiting for input</span><span id="level" class="meter" aria-label="Input level"></span></div><div class="status"><span>Pad</span><span id="padStatus" style="color:#b9dfbd">Off</span></div></div><div class="toast" id="message">Start listening and strum a clear chord. Headphones recommended.</div></section>
 <section class="timeline"><div class="timeline-head"><strong>Chord history</strong><button id="clear" style="padding:5px 9px">Clear</button></div><div class="rail" id="rail" aria-live="polite"></div></section>
-<div class="controls"><div class="control"><h3>Accompaniment</h3><div class="line"><span>Sample-based pad</span><button id="pad">Off</button></div><div class="line"><label for="volume">Pad volume</label><span id="volVal">28%</span></div><input class="range" id="volume" type="range" min="0" max="70" value="28"><div class="help" id="sampleNote">Load one major and one minor pad to start.</div><div class="sample-row"><label class="file" id="majorFileLabel">Swap major pad<input id="majorSample" type="file" accept="audio/*"></label><select id="majorRoot" aria-label="Major sample root"></select><button id="majorTest" title="Audition major pad">▶</button></div><div class="sample-row"><label class="file" id="minorFileLabel">Swap minor pad<input id="minorSample" type="file" accept="audio/*"></label><select id="minorRoot" aria-label="Minor sample root"></select><button id="minorTest" title="Audition minor pad">▶</button></div><button id="restore" style="padding:7px;font-size:12px">Clear loaded samples</button></div>
+<div class="controls"><div class="control"><h3>Accompaniment</h3><div class="line"><span>Live pad</span><button id="pad">Off</button></div><div class="line"><label for="volume">Pad volume</label><span id="volVal">28%</span></div><input class="range" id="volume" type="range" min="0" max="100" value="28"><div class="help" id="sampleNote">Warm pad ready. Swap in your own samples below.</div><div class="sample-row"><label class="file" id="majorFileLabel">Swap major pad<input id="majorSample" type="file" accept="audio/*"></label><select id="majorRoot" aria-label="Major sample root"></select><button id="majorTest" title="Audition major pad">▶</button></div><div class="sample-row"><label class="file" id="minorFileLabel">Swap minor pad<input id="minorSample" type="file" accept="audio/*"></label><select id="minorRoot" aria-label="Minor sample root"></select><button id="minorTest" title="Audition minor pad">▶</button></div><button id="restore" style="padding:7px;font-size:12px">Clear loaded samples</button></div>
 <div class="control"><h3>Input sensitivity</h3><span id="db">Waiting for signal</span><div class="line"><label for="gate">Noise gate</label><span id="gateVal">Medium</span></div><input class="range" id="gate" type="range" min="0" max="100" value="45"><div class="line"><label for="stability">Chord hold</label><span id="holdVal">240 ms</span></div><input class="range" id="stability" type="range" min="60" max="700" step="20" value="240"><div class="help">Higher hold reduces rapid false changes. If the pad follows itself, lower its volume or wear headphones.</div></div>
-<div class="control"><h3>Recorded performance</h3><label class="file">Open your own guitar recording<input id="file" type="file" accept="audio/*,video/*"></label><audio id="audio" controls class="hidden"></audio><button id="micMode" class="hidden">Return to microphone</button><a id="download" class="download" download>Save recorded video</a><div class="help">Record exports an on-device video with overlay and mixed audio. Nothing is uploaded automatically.</div></div></div><div class="foot small">Experimental chord estimates · optional pads for plain major and minor only · camera and mic remain local. Chord estimates can be wrong, especially with melody, inversions, or background music.</div>
+<div class="control"><h3>Recorded performance</h3><button id="liveMidi">Export chord history MIDI</button><label class="file">Open your own guitar recording<input id="file" type="file" accept="audio/*,video/*"></label><audio id="audio" controls class="hidden"></audio><button id="micMode" class="hidden">Return to microphone</button><a id="download" class="download" download>Save recorded video</a><div class="help">Record exports an on-device video with overlay and mixed audio. Nothing is uploaded automatically.</div></div></div><div class="foot small">Experimental chord estimates · built-in pad with optional major and minor samples · camera and mic remain local. Chord estimates can be wrong, especially with melody, inversions, or background music.</div>
 </main>
 <canvas id="capture" width="1280" height="720" hidden></canvas>
 <script>
@@ -58,9 +59,9 @@ function name(c){return c?names[c.root]+(c.suffix??(c.kind==='minor'?'m':'')):'�
 function status(t){$('mode').textContent=t;$('liveDot').classList.toggle('live',active)}
 function clearHistory(){resetLab();$('confidence').style.width='0%';$('confText').textContent='Waiting for input';history=[];$('rail').replaceChildren();accepted=null;candidate=null;lastEstimate=null;$('chord').textContent='—';stopPad()}
 $('clear').onclick=clearHistory;
-async function setup(){if(ac){await ac.resume();return}ac=new (window.AudioContext||window.webkitAudioContext)();analyser=ac.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=0.16;bytes=new Float32Array(analyser.frequencyBinCount);signal=new Float32Array(analyser.fftSize);recordMix=ac.createMediaStreamDestination();padMaster=ac.createGain();padMaster.gain.value=Number($('volume').value)/100;padMaster.connect(ac.destination);padMaster.connect(recordMix);await ac.resume();for(const k of ['major','minor']){try{if(EMBEDDED[k].startsWith('__'))continue;const data=Uint8Array.from(atob(EMBEDDED[k]),x=>x.charCodeAt(0));padBuffers[k]=await ac.decodeAudioData(data.buffer);builtInBuffers[k]=padBuffers[k]}catch(e){console.warn(k,e)}}$('sampleNote').textContent=Object.keys(padBuffers).length===2?'Sample-based playback. No oscillator synthesis.':'Load your own major and minor pad files. Unsupported chords stay silent.';$('padStatus').textContent=Object.keys(padBuffers).length?'Ready':'No samples';requestAnimationFrame(tick)}
+async function setup(){if(ac){await ac.resume();return}ac=new (window.AudioContext||window.webkitAudioContext)();analyser=ac.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=0.16;bytes=new Float32Array(analyser.frequencyBinCount);signal=new Float32Array(analyser.fftSize);recordMix=ac.createMediaStreamDestination();padMaster=ac.createGain();padMaster.gain.value=Number($('volume').value)/100;padMaster.connect(ac.destination);padMaster.connect(recordMix);await ac.resume();for(const k of ['major','minor']){try{if(EMBEDDED[k].startsWith('__'))continue;const data=Uint8Array.from(atob(EMBEDDED[k]),x=>x.charCodeAt(0));padBuffers[k]=await ac.decodeAudioData(data.buffer);builtInBuffers[k]=padBuffers[k]}catch(e){console.warn(k,e)}}$('sampleNote').textContent=Object.keys(padBuffers).length===2?'Sample-based playback. No oscillator synthesis.':'Warm pad ready. Optional custom pad files. Unsupported chords stay silent.';$('padStatus').textContent='Ready';requestAnimationFrame(tick)}
 for(const k of ['major','minor']){const root=$(k+'Root');names.forEach((n,i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;root.append(o)});root.onchange=()=>{BASE[k]=+root.value;if(accepted&&accepted.kind===k&&enabled)playPad(accepted)};$(k+'Sample').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await setup();const decoded=await ac.decodeAudioData(await f.arrayBuffer());if(decoded.duration<.3)throw Error('Sample is too short.');padBuffers[k]=prepareLoop(decoded);$(k+'FileLabel').firstChild.textContent=f.name;$(k+'FileLabel').title=f.name;$('sampleNote').textContent='Custom sounds loaded for this session.';if(accepted&&accepted.kind===k&&enabled)playPad(accepted);message('Loaded '+k+' pad. Set its actual root note.')}catch(err){message('Could not load sample: '+err.message)}};$(k+'Test').onclick=async()=>{try{await setup();if(active){message('Stop listening or end the recording before auditioning a sample.');return}const original=enabled;enabled=true;playPad({root:BASE[k],kind:k});setTimeout(()=>{if(!active){stopPad();$('padStatus').textContent=original?'Ready':'Muted'}enabled=original},2500)}catch(e){message(e.message)}}}
-$('restore').onclick=async()=>{await setup();padBuffers={...builtInBuffers};for(const k of ['major','minor']){BASE[k]=0;$(k+'Root').value='0';$(k+'FileLabel').firstChild.textContent='Swap '+k+' pad';$(k+'Sample').value='';$(k+'FileLabel').title=''}$('sampleNote').textContent='Samples cleared. Load your own pads.';if(accepted&&enabled)playPad(accepted)};
+$('restore').onclick=async()=>{await setup();padBuffers={...builtInBuffers};for(const k of ['major','minor']){BASE[k]=0;$(k+'Root').value='0';$(k+'FileLabel').firstChild.textContent='Swap '+k+' pad';$(k+'Sample').value='';$(k+'FileLabel').title=''}$('sampleNote').textContent='Warm pad ready.';if(accepted&&enabled)playPad(accepted)};
 function prepareLoop(input){const n=input.length,sr=input.sampleRate,trim=Math.min(Math.floor(sr*1.5),Math.floor(n*.13)),fade=Math.min(Math.floor(sr*.45),Math.floor((n-2*trim)*.18));if(fade<4)return input;const len=n-2*trim-fade;const out=ac.createBuffer(input.numberOfChannels,len,sr);for(let c=0;c<input.numberOfChannels;c++){const x=input.getChannelData(c),y=out.getChannelData(c);let a=0;for(let i=trim+fade;i<n-trim-fade;i++)y[a++]=x[i];for(let j=0;j<fade;j++){const q=j/fade;y[a++]=x[n-trim-fade+j]*(1-q)+x[trim+j]*q}}return out}
 function disconnectInput(){if(sourceNode){try{sourceNode.disconnect()}catch{}sourceNode=null}if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}if(mode==='file')audioEl.pause();active=false}
 async function listen(){try{await setup();if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone requires a secure browser context (HTTPS or localhost).');disconnectInput();clearHistory();mode='mic';sessionStart=ac.currentTime;micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false});micNode=ac.createMediaStreamSource(micStream);sourceNode=micNode;sourceNode.connect(analyser);sourceNode.connect(recordMix);active=true;$('listen').textContent='Stop listening';$('listen').classList.add('on');$('record').disabled=false;status('LISTENING');message('Listening · strum a chord and let it ring.');$('audio').classList.add('hidden');$('micMode').classList.add('hidden')}catch(e){message(e.message||'Microphone unavailable.');status('INPUT ERROR')}}
@@ -70,11 +71,31 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await se
 audioEl.addEventListener('pause',()=>{if(mode==='file'){stopPad();message('Recording paused.')}});audioEl.addEventListener('ended',()=>{if(mode==='file'){stopPad();active=false;status('FINISHED')}});audioEl.addEventListener('play',()=>{if(mode==='file'){active=true;status('PLAYBACK')}});
 $('cam').onclick=async()=>{if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;video.srcObject=null;s.classList.remove('cam');$('cam').textContent='Camera off';$('cam').classList.remove('on');return}try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera requires HTTPS or localhost.');cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});video.srcObject=cameraStream;await video.play();s.classList.add('cam');$('cam').textContent='Camera on';$('cam').classList.add('on')}catch(e){message('Camera unavailable: '+e.message)}};
 $('pad').onclick=()=>{enabled=!enabled;$('pad').textContent=enabled?'On':'Off';$('pad').classList.toggle('on',enabled);if(!enabled){stopPad();$('padStatus').textContent='Muted'}else if(accepted&&active)playPad(accepted);else $('padStatus').textContent='Ready'};
-$('volume').oninput=()=>{const v=+$('volume').value;$('volVal').textContent=v+'%';if(ac&&padMaster)padMaster.gain.setTargetAtTime(v/100,ac.currentTime,.06)};
+$('volume').oninput=()=>{const v=+$('volume').value;$('mixVol').value=v;$('volVal').textContent=v+'%';if(ac&&padMaster)padMaster.gain.setTargetAtTime(v/100,ac.currentTime,.06)};
 $('gate').oninput=()=>$('gateVal').textContent=+$('gate').value<30?'Low':+$('gate').value>70?'High':'Medium';
 $('stability').oninput=()=>$('holdVal').textContent=$('stability').value+' ms';
 function stopPad(fade=.45){if(!ac)return;const t=ac.currentTime;for(const p of playing){try{p.gain.gain.cancelScheduledValues(t);p.gain.gain.setTargetAtTime(0,t,fade/5);p.src.stop(t+fade)}catch{}}playing=[]}
-function playPad(c){stopPad(.65);if(!enabled){$('padStatus').textContent='Muted';return}const sample=padBuffers[c.kind];if(c.kind==='extended'){$('padStatus').textContent='Chord only';return}if(!sample){$('padStatus').textContent='No sample';return}const src=ac.createBufferSource(),gain=ac.createGain();src.buffer=sample;src.loop=true;src.loopStart=0;src.loopEnd=sample.duration;let shift=((c.root-BASE[c.kind]+18)%12)-6;src.playbackRate.value=2**(shift/12);gain.gain.value=0;src.connect(gain);gain.connect(padMaster);const t=ac.currentTime;gain.gain.setTargetAtTime(1,t,.17);src.start(t,0);playing.push({src,gain});src.onended=()=>{try{src.disconnect();gain.disconnect()}catch{}};$('padStatus').textContent=name(c)+' · playing'}
+function voicing(ch){
+ const m=/^([A-G])([#♯b♭]?)(.*)$/i.exec(ch)
+ if(!m)return []
+ const root=({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]?('b♭'.includes(m[2])?-1:1):0)+12)%12
+ const suffix=m[3].replaceAll('b','♭').replace(/^M(?=7|9)|^Δ/,'maj').replace(/^min|^-/,'m').replace(/^maj$/,'').replace(/^ø7?$/,'m7♭5')
+ const shape=forms.find(f=>f[0]===suffix)
+ return shape?shape[2].map(n=>48+(root+n)%12):[]
+}
+function warm(ch){
+ const notes=voicing(ch),t=ac.currentTime
+ for(const n of notes)for(const cents of [-5,5]){
+  const src=ac.createOscillator(),gain=ac.createGain()
+  src.type=cents<0?'triangle':'sine'
+  src.frequency.value=440*2**((n-69)/12);src.detune.value=cents
+  gain.gain.value=0;gain.gain.setTargetAtTime(.32/Math.sqrt(notes.length),t,.09)
+  src.connect(gain).connect(padMaster);src.start();playing.push({src,gain})
+ }
+ $('padStatus').textContent=notes.length?ch+' · warm pad':'Unsupported chord'
+}
+
+function playPad(c){stopPad(.65);if(!enabled){$('padStatus').textContent='Muted';return}const sample=padBuffers[c.kind];if(!sample||c.kind==='extended'){warm(name(c));return}const src=ac.createBufferSource(),gain=ac.createGain();src.buffer=sample;src.loop=true;src.loopStart=0;src.loopEnd=sample.duration;let shift=((c.root-BASE[c.kind]+18)%12)-6;src.playbackRate.value=2**(shift/12);gain.gain.value=0;src.connect(gain);gain.connect(padMaster);const t=ac.currentTime;gain.gain.setTargetAtTime(1,t,.17);src.start(t,0);playing.push({src,gain});src.onended=()=>{try{src.disconnect();gain.disconnect()}catch{}};$('padStatus').textContent=name(c)+' · playing'}
 const forms=[
 ['','Major',[0,4,7]],['m','Minor',[0,3,7]],['7','Dominant',[0,4,7,10]],['maj7','Major',[0,4,7,11]],['m7','Minor',[0,3,7,10]],['dim','Diminished',[0,3,6]],['dim7','Diminished',[0,3,6,9]],['m7♭5','Half diminished',[0,3,6,10]],['aug','Augmented',[0,4,8]],['sus2','Suspended',[0,2,7]],['sus4','Suspended',[0,5,7]],['6','Major',[0,4,7,9]],['m6','Minor',[0,3,7,9]],['add9','Major',[0,2,4,7]],['9','Dominant',[0,2,4,7,10]],['maj9','Major',[0,2,4,7,11]],['m9','Minor',[0,2,3,7,10]]];
 function rank(v,bass){
@@ -150,10 +171,10 @@ function tick(now){
  $('confidence').style.width=Math.min(100,elapsed/hold*100)+'%';
  if(elapsed<hold){$('confText').textContent=elapsed+' / '+hold+' ms';message('Checking '+k+'…');return}
  $('confText').textContent='Confirmed';message('Stable for '+hold+' ms or longer · '+(precision?'Strum again when ready':'Following changes'));
- if(name(accepted)!==k){addChord(k);playPad(q)}else if(enabled&&!playing.length&&padBuffers[q.kind])playPad(q);
+ if(name(accepted)!==k){addChord(k);playPad(q)}else if(enabled&&!playing.length)playPad(q);
  accepted=q
 }
-function addChord(ch){const t=mode==='file'?audioEl.currentTime:ac.currentTime-sessionStart;history.push({ch,t});if(history.length>200)history.shift();let div=document.createElement('div');div.className='tile';const strong=document.createElement('strong');strong.textContent=ch;const em=document.createElement('em');em.textContent=timecode(t);div.append(strong,em);$('rail').appendChild(div);while($('rail').children.length>60)$('rail').firstChild.remove();$('rail').scrollLeft=$('rail').scrollWidth}
+function addChord(ch){const t=mode==='file'?audioEl.currentTime:ac.currentTime-sessionStart;history.push({ch,t});let div=document.createElement('div');div.className='tile';const strong=document.createElement('strong');strong.textContent=ch;const em=document.createElement('em');em.textContent=timecode(t);div.append(strong,em);$('rail').appendChild(div);while($('rail').children.length>60)$('rail').firstChild.remove();$('rail').scrollLeft=$('rail').scrollWidth}
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 function draw(){const W=canvas.width,H=canvas.height;ctx.fillStyle='#1d2821';ctx.fillRect(0,0,W,H);if(cameraStream&&video.readyState>=2){const k=Math.max(W/video.videoWidth,H/video.videoHeight),w=video.videoWidth*k,h=video.videoHeight*k;ctx.save();ctx.translate(W,0);ctx.scale(-1,1);ctx.drawImage(video,(W-w)/2,(H-h)/2,w,h);ctx.restore()}else{const g=ctx.createRadialGradient(W*.35,H*.4,10,W*.4,H*.5,650);g.addColorStop(0,'#3d5846');g.addColorStop(1,'#131a17');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.strokeStyle='#b8dec126';for(let r=80;r<280;r+=55){ctx.beginPath();ctx.arc(W/2,H*.42,r,0,Math.PI*2);ctx.stroke()}}const grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#0005');grad.addColorStop(.55,'#0000');grad.addColorStop(1,'#000b');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);ctx.fillStyle='#101713d9';roundRect(W-238,24,214,180,18);ctx.fillStyle='#bfd3c1';ctx.font='16px sans-serif';ctx.fillText('DETECTED CHORD',W-216,54);ctx.fillStyle='#d1f5d2';ctx.font='bold 60px sans-serif';ctx.fillText(accepted?name(accepted):'—',W-216,136,175);ctx.fillStyle='#b8c8bc';ctx.font='16px sans-serif';ctx.fillText(lastEstimate?'Match estimate':'Listening',W-216,176);ctx.fillStyle='#f0f4ee';ctx.font='600 23px sans-serif';ctx.fillText('PlayAlong',24,43);ctx.fillStyle='#101613d9';roundRect(24,H-102,W-48,78,15);ctx.font='15px sans-serif';ctx.fillStyle='#adc1b1';ctx.fillText('CHORD HISTORY',42,H-72);const shown=history.slice(-10);shown.forEach((h,i)=>{const x=196+i*102;ctx.fillStyle=i===shown.length-1?'#46644b':'#25332b';roundRect(x,H-88,90,52,9);ctx.font='bold 26px sans-serif';ctx.fillStyle='#e1f4e3';ctx.fillText(h.ch,x+9,H-53,73)});if(recording)recRAF=requestAnimationFrame(draw)}
 function startRecording(){if(!active||!ac){message('Start listening or play a recording first.');return}try{if(!canvas.captureStream||!window.MediaRecorder)throw Error('Video recording is not supported by this browser.');recordChunks=[];draw();const vs=canvas.captureStream(30);const stream=new MediaStream([...vs.getVideoTracks(),...recordMix.stream.getAudioTracks()]);const choices=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];const mime=choices.find(x=>MediaRecorder.isTypeSupported(x));const mr=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:3000000});recording=mr;recordStart=Date.now();mr.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};mr.onstop=()=>{const type=mr.mimeType||recordChunks[0]?.type||'video/webm',ext=type.includes('mp4')?'mp4':'webm';const blob=new Blob(recordChunks,{type});vs.getTracks().forEach(t=>t.stop());if(recordURL)URL.revokeObjectURL(recordURL);recordURL=URL.createObjectURL(blob);const a=$('download');a.href=recordURL;a.download='PlayAlong-take-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext;a.textContent='Save video ('+timecode((Date.now()-recordStart)/1000)+')';a.style.display='block';message('Take ready. Save the video and review before uploading.');recording=null};mr.onerror=e=>{message('Recording error.');stopRecording()};mr.start(1000);recRAF=requestAnimationFrame(draw);$('record').textContent='■ Stop recording';$('record').classList.add('recording');$('recordBadge').hidden=false;message('Recording camera, overlays and mixed audio…')}catch(e){message(e.message)}}
@@ -176,7 +197,7 @@ const request=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()
 async function library(){if(dbRef)return dbRef;let q=indexedDB.open('PlayAlongReferences',1);q.onupgradeneeded=()=>q.result.createObjectStore('takes',{keyPath:'id'});return dbRef=await request(q)}
 async function menu(){let db=await library(),list=await request(db.transaction('takes').objectStore('takes').getAll());$('takes').length=1;for(let x of list)$('takes').add(new Option(x.title,x.id));$('takes').value=take?.id||''}
 async function save(){let x=take;x.updated=Date.now();$('saveState').textContent='Saving…';try{let db=await library(),tx=db.transaction('takes','readwrite');tx.objectStore('takes').put(x);await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=no});await menu();$('saveState').textContent='Saved locally'}catch{$('saveState').textContent='Storage unavailable · export a backup'}}
-$('openRef').onclick=()=>{if(rec||busy||recording)return message("Finish recording first");if(b.hidden){disconnectInput();resetLab();$('listen').textContent='Start listening';$('record').disabled=true;status('READY');if(cameraStream)$('cam').click();$('studioActions').hidden=studio.hidden=true;b.hidden=false;draw();$('openRef').textContent='Back to Chord Lab';menu().then(async()=>{if(!take&&!busy&&!b.hidden){const db=await library(),list=await request(db.transaction('takes').objectStore('takes').getAll());const x=list.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];if(x&&!busy&&!take&&!b.hidden)await openTake(x.blob,x,true)}}).catch(()=>say('Local storage unavailable. Export each take.'))}else{stopLoop();audio.pause();studio.hidden=$('studioActions').hidden=false;b.hidden=true;$('openRef').textContent='Reference takes'}};
+$('openRef').onclick=()=>{if(rec||busy||recording)return message("Finish recording first");if(b.hidden){disconnectInput();resetLab();$('listen').textContent='Start listening';$('record').disabled=true;status('READY');if(cameraStream)$('cam').click();$('studioActions').hidden=studio.hidden=true;b.hidden=false;draw();$('openRef').textContent='Back to Chord Lab';menu().then(async()=>{if(!take&&!busy&&!b.hidden){const db=await library(),list=await request(db.transaction('takes').objectStore('takes').getAll());const x=list.sort((a,b)=>(b.updated||0)-(a.updated||0))[0];if(x&&!busy&&!take&&!b.hidden)await openTake(x.blob,x,true)}}).catch(()=>say('Local storage unavailable. Export each take.'))}else{stopLoop();audio.pause();studio.hidden=$('studioActions').hidden=false;b.hidden=true;syncPanel();$('openRef').textContent='Reference takes'}};
 function lock(v){busy=v;for(const el of b.querySelectorAll('input,button,select'))el.disabled=v;$('openRef').disabled=v;g.style.pointerEvents=v?'none':''}
 const fmt=t=>Math.max(0,t).toFixed(3)+'s';
 function pos(t){audio.pause();audio.currentTime=Math.min(pcm.duration,Math.max(0,t));draw()}
@@ -223,9 +244,9 @@ function draw(){
  });
  pen.fillStyle='#fff9d3';pen.fillRect(mid,0,2,250)
 }
-function loop(){cancelAnimationFrame(raf);if(looping&&sel>=0&&audio.currentTime>=(rows()[sel+1]?.t??pcm.duration))audio.currentTime=rows()[sel].t;draw();if(!audio.paused)raf=requestAnimationFrame(loop)}
-audio.onplay=()=>{$('playRef').textContent='Ⅱ Pause';loop()};audio.onpause=()=>{cancelAnimationFrame(raf);$('playRef').textContent='▶ Play';draw()};audio.onseeked=draw;
-$('playRef').onclick=()=>{if(!audio.paused)return audio.pause();$('editRow').hidden=true;if(audio.ended||audio.currentTime>=pcm.duration)audio.currentTime=0;audio.play().catch(()=>say('Unable to play this take. Try reopening it.'))};
+function loop(){syncPanel();cancelAnimationFrame(raf);if(looping&&sel>=0&&audio.currentTime>=(rows()[sel+1]?.t??pcm.duration))audio.currentTime=rows()[sel].t;draw();if(!audio.paused)raf=requestAnimationFrame(loop)}
+audio.onplay=()=>{setup().then(syncPanel);$('playRef').textContent='Ⅱ Pause';loop()};audio.onpause=()=>{quiet();syncPanel();cancelAnimationFrame(raf);$('playRef').textContent='▶ Play';draw()};audio.onseeked=()=>{syncPanel();draw()};
+$('playRef').onclick=()=>{if(!audio.paused)return audio.pause();setup();audio.muted=false;$('editRow').hidden=true;if(audio.ended||audio.currentTime>=pcm.duration)audio.currentTime=0;audio.play().catch(()=>say('Unable to play this take. Try reopening it.'))};
 $('speed').onchange=()=>audio.playbackRate=+$('speed').value;
 function seek(t){stopLoop();pos(t)}
 $('seekRef').oninput=e=>seek(+e.target.value);$('backRef').onclick=()=>seek(audio.currentTime-.05);$('nextRef').onclick=()=>seek(audio.currentTime+.05);
@@ -272,7 +293,7 @@ async function openTake(blob,x={},existing=false){
  for(const a of [x.pads??[],x.det??[],x.pred??[]])if(!Array.isArray(a)||a.some((m,i)=>!valid(m.ch)||!Number.isFinite(m.t)||m.t<0||m.t>=buf.duration||(i&&m.t<=a[i-1].t)))throw Error('Invalid track');
  if(x.pred?.length&&x.pred[0].t!==0)throw Error('Detector must begin at zero');
  $('track').value='labels';pcm=buf;take={id:existing?x.id:crypto.randomUUID(),title:String(x.title||new Date().toLocaleString()),blob,labels,runs:Array.isArray(x.runs)?x.runs:[],pred:x.pred?.length?x.pred:null,det:x.det??(x.pred||[]).map(m=>({...m})),pads:x.pads||[]};
- if(url)URL.revokeObjectURL(url);audio.src=url=URL.createObjectURL(seekable(buf));audio.playbackRate=+$('speed').value;
+ audio.muted=false;if(url)URL.revokeObjectURL(url);audio.src=url=URL.createObjectURL(seekable(buf));audio.playbackRate=+$('speed').value;
  undo=[];envelope();$('editor').hidden=false;$('takeName').value=take.title;$('seekRef').max=pcm.duration;sel=-1;render();report(false);say('Press Play. Tap any chord to correct it.');save();analyse()
  }catch(e){say('Could not open take. '+e.message)}finally{lock(false)}
 }
@@ -357,7 +378,72 @@ async function analyse(){
  }catch(e){if(token===job)$('analyseState').textContent='Analysis failed · try Analyse again'}
 }
 $('runRef').onclick=analyse;
+let sound='',includePad=true
+function quiet(){
+ if(sound)stopPad(.08)
+ sound='';$('padStatus').textContent=enabled?'Ready':'Muted'
+}
+function syncPanel(){
+ if(!take)return
+ $('takeLab').hidden=false;$('takeTitle').textContent=take.title
+ const ch=take.pads[indexAt('pads',audio.currentTime)]?.ch
+ const wanted=audio.paused||(!includePad&&!audio.muted)||!ch||/^N\.?C/i.test(ch)?'':ch
+ if(ac&&wanted!==sound){
+  stopPad(wanted ? .36 : .08);sound=wanted
+  if(sound)warm(sound)
+ }
+ const info=!take.pads.length?'No cues yet · edit Pad cues':ch&&!voicing(ch).length&&!/^N\.?C/i.test(ch)?'Unsupported '+ch:display('pads',ch)
+ $('mixInfo').textContent=info
+ $('labCue').textContent=timecode(audio.currentTime)+' · '+info
+ $('mixLab').textContent=!audio.paused&&!audio.muted?'Ⅱ Pause':'▶ Take + pad'
+ $('solo').textContent=$('soloLab').textContent=!audio.paused&&audio.muted?'Ⅱ Pause pad':'▶ Pad only'
+}
+$('mixVol').oninput=e=>{$('volume').value=e.target.value;$('volume').oninput()}
+$('mix').onclick=()=>{
+ includePad=!includePad;$('mix').classList.toggle('on',includePad)
+ $('mix').textContent=includePad?'Pad on':'Pad off';audio.muted=false;syncPanel()
+}
+function audition(solo){
+ if(active||recording)return message('Stop listening or recording before playing a take.')
+ if(!audio.paused&&audio.muted===solo)return audio.pause()
+ if(!includePad)$('mix').click()
+ setup();audio.muted=solo
+ if(audio.ended)audio.currentTime=0
+ audio.play().catch(()=>alert('Could not play take. Reopen it in Reference takes.'));syncPanel()
+}
+$('mixLab').onclick=()=>audition(false)
+$('solo').onclick=$('soloLab').onclick=()=>audition(true)
+$('editTake').onclick=()=>$('openRef').click()
+$('listen').addEventListener('click',()=>audio.pause(),true)
+audioEl.addEventListener('play',()=>audio.pause())
+function midi(list,end,title){
+ const bytes=[],word=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255]
+ let prev=0
+ function event(t,...data){
+  const tick=Math.round(t*960),delta=[(tick-prev)&127]
+  for(let n=(tick-prev)>>>7;n;n>>>=7)delta.unshift(128|(n&127))
+  bytes.push(...delta,...data);prev=tick
+ }
+ event(0,255,81,3,7,161,32);event(0,192,89)
+ list=[...list].sort((a,b)=>a.t-b.t)
+ let count=0
+ for(const [i,m] of list.entries()){
+  const notes=voicing(m.ch),until=list[i+1]?.t??end
+  if(!notes.length&&!/^N\.?C/i.test(m.ch))return alert('Unsupported chord '+m.ch+' · edit before export')
+  if(until<=m.t||!notes.length)continue
+  notes.forEach(n=>event(m.t,144,n,74))
+  notes.forEach(n=>event(until,128,n,0));count++
+ }
+ if(!count)return alert('No playable chords yet.')
+ event(Math.max(end,prev/960),255,47,0)
+ const file=new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,...word(bytes.length),...bytes])
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([file],{type:'audio/midi'}));a.download=title+'.mid';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('midi').onclick=$('labMidi').onclick=()=>midi(take.pads,pcm.duration,take.title+'-pad')
+$('liveMidi').onclick=()=>midi(history,Math.max((history.at(-1)?.t||0)+.5,mode==='file'?audioEl.currentTime:active?ac.currentTime-sessionStart:0),'PlayAlong-history')
+
 if(location.hash==='#takes')$('openRef').click();
 })();
 </script></body></html>
+
 
