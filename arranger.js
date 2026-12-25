@@ -16,6 +16,17 @@ function notes(ch){
  return out.sort((a,b)=>a-b)
 }
 function parse(s){
+ if(/[,()]/.test(s)){
+  const beats=[]
+  for(const item of s.split(',')){
+   const m=item.trim().match(/^([^\s()]+)(?:\s*\(([1-4])\))?$/)
+   if(!m)throw Error('Try Cmaj7 (2), G7 (2)')
+   notes(m[1])
+   for(let i=0;i<Number(m[2]||1);i++)beats.push(m[1])
+  }
+  if(beats.length!==Number($('meter').value[0]))throw Error('Beat counts must add up to the selected meter')
+  return beats.join(' ')
+ }
  const list=s.trim().split(/\s+/)
  if(list.length>6||!list[0])throw Error('Enter 1–6 chords per bar, or – for a rest.')
  list.forEach(notes);return list.join(' ')
@@ -88,7 +99,7 @@ function render(){
  $('undo').disabled=!undo.length;$('left').disabled=!selected;$('right').disabled=selected===bars.length-1;$('remove').disabled=bars.length===1
 }
 function commit(){
- stop();$('chart').value=bars.join(' | ');render();save();notice('Ready · '+bars.length+' bars')
+ stop();setPatch();$('chart').value=bars.join(' | ');render();save();notice('Ready · '+bars.length+' bars')
 }
 function change(fn){
  const old=snapshot()
@@ -128,8 +139,101 @@ $('export').onclick=()=>{
 }
 let ctx,master,filter,analyser,bank,run,token=0,timer,frame
 const roots=[48,54,60,66,72],voices=new Set()
+const controls=[
+ ['pos','WT position',0,100,1,'Frame A → B'],
+ ['depth','Movement',0,100,1,'Sweep depth'],
+ ['rate','LFO rate',.01,2,.001,'Sweep speed'],
+ ['bend','Warp',-100,100,1,'Bend the wave'],
+ ['cut','Cutoff',200,9000,10,'Low-pass filter']
+]
+const defaults=patches.map(p=>({pos:50,depth:92,rate:p.rate,bend:Math.round((p.bend-.5)*1000),cut:p.cut}))
+const edits=defaults.map((d,i)=>{
+ const x={...d}
+ try{
+  const saved=JSON.parse(localStorage.getItem('lab-wave-'+i))
+  for(const [k,,min,max] of controls)if(saved&&Number.isFinite(saved[k])&&saved[k]>=min&&saved[k]<=max)x[k]=saved[k]
+ }catch{}
+ return x
+})
+let comparing=false
+function params(){
+ const d=(comparing?defaults:edits)[patchIndex]
+ return {pos:d.pos/100,depth:d.depth/200,rate:d.rate,bend:.5+d.bend/1000,cut:d.cut}
+}
+for(const [key,name,min,max,step,hint] of controls){
+ const label=document.createElement('label')
+ label.innerHTML=name+' <output id="val-'+key+'"></output><input id="ctl-'+key+'" aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><small>'+hint+'</small>'
+ $('knobs').append(label)
+ $('ctl-'+key).oninput=e=>{
+  edits[patchIndex][key]=+e.target.value
+  updateEditor()
+ }
+}
+function updateEditor(){
+ const d=(comparing?defaults:edits)[patchIndex],p=patches[patchIndex],v=params()
+ $('patchName').textContent=p.name+' · Wavetable'
+ $('compare').textContent=comparing?'Hear edits':'Hear original'
+ $('compare').setAttribute('aria-pressed',String(comparing))
+ for(const [k] of controls){
+  $('ctl-'+k).disabled=comparing
+  $('ctl-'+k).value=d[k]
+  $('val-'+k).textContent=d[k]+(['cut','rate'].includes(k)?' Hz':'%')
+ }
+ const table=config(p,[],1,44100).table
+ const depth=Math.min(v.depth,v.pos,1-v.pos)
+ for(const [id,m] of [['lo',v.pos-depth],['hi',v.pos+depth],['mid',v.pos]]){
+  const points=[]
+  for(let i=0;i<=360;i++){
+   const x=i/360,b=v.bend,o=2*(b-b*b)
+   const f=x**3+(3*b+o)*(x*x-x**3)+(3*b-o)*(x-2*x*x+x**3)
+   const j=1+Math.round(2048*f)
+   points.push(i+','+(60-23*((1-m)*table[j]+m*table[j+2051])).toFixed(2))
+  }
+  $(id).setAttribute('points',points.join(' '))
+ }
+ active?.node.port.postMessage(v)
+ try{localStorage.setItem('lab-wave-'+patchIndex,JSON.stringify(edits[patchIndex]));$('memory').textContent='Edits saved on this device'}catch{$('memory').textContent='Session only'}
+}
+$('compare').onclick=()=>{comparing=!comparing;updateEditor()}
+$('reset').onclick=()=>{edits[patchIndex]={...defaults[patchIndex]};comparing=false;updateEditor()}
+
+
+let patchIndex=-1,active,mod,bus,loading
+function setPatch(){
+ patchIndex=patches.findIndex((_,i)=>$('patch').value==='lab'+i)
+ comparing=false
+ $('editor').hidden=patchIndex<0
+ for(const k of ['attack','release','tone'])$(k).parentElement.hidden=patchIndex>=0
+ if(patchIndex>=0)updateEditor()
+}
+async function loadEngine(){
+ const res=await fetch('sound-lab/pad.wasm')
+ if(!res.ok)throw Error('Cannot load pad engine')
+ const compiled=await WebAssembly.compile(await res.arrayBuffer())
+ await ctx.audioWorklet.addModule('sound-lab/engine.js?v=2')
+ mod=compiled
+}
+function retire(){
+ if(!active)return
+ const old=active,t=ctx.currentTime
+ old.g.gain.cancelScheduledValues(t);old.g.gain.setTargetAtTime(0,t,.038)
+ setTimeout(()=>{old.node.port.postMessage('end');old.node.disconnect();old.g.disconnect()},290)
+ active=null
+}
+function install(){
+ const p=patches[patchIndex]
+ if(!run.repeat)run.until=run.origin+run.duration+p.rel
+ const node=new AudioWorkletNode(ctx,'pad-engine',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{
+ settings:params(),module:mod,origin:Math.round(run.origin*ctx.sampleRate),...config(p,score(run.lines,run.bar*ctx.sampleRate),Math.round((run.duration+(run.repeat?0:3))*ctx.sampleRate),ctx.sampleRate)}})
+ node.onprocessorerror=()=>{if(active?.node===node){stop();notice('Audio processor stopped. Press Play to restart.')}}
+ const g=ctx.createGain()
+ g.gain.value=0;g.gain.setTargetAtTime(1,ctx.currentTime,.055)
+ node.connect(g).connect(bus)
+ retire();active={g,node};notice('Playing · '+p.name)
+}
 function levels(){
  if(!ctx)return
+ bus.gain.setTargetAtTime(+$("volume").value/100,ctx.currentTime,.02)
  master.gain.setTargetAtTime(+$('volume').value/100,ctx.currentTime,.02)
  filter.frequency.setTargetAtTime(550*Math.pow(14,+$('tone').value/100),ctx.currentTime,.04)
 }
@@ -147,9 +251,25 @@ async function prepare(){
    for(let i=Math.floor(.024*ctx.sampleRate);i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**4
   }
   room.buffer=ir;wet.gain.value=.24;filter.connect(room).connect(wet).connect(master)
+  {
+  bus=ctx.createGain();bus.gain.value=$('volume').value/100
+  const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-7;limiter.ratio.value=9
+  bus.connect(limiter).connect(analyser)
+  const reverb=ctx.createConvolver(),wet=ctx.createGain()
+  const ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*3.4),ctx.sampleRate)
+  for(let j=0;j<2;j++){
+   const d=ir.getChannelData(j)
+   for(let i=Math.round(.029*ctx.sampleRate);i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**4
+  }
+  reverb.buffer=ir;wet.gain.value=.29;bus.connect(reverb).connect(wet).connect(limiter)
+  }
   levels()
  }
  await ctx.resume()
+ if(patchIndex>=0){
+  if(!loading)loading=loadEngine().catch(e=>{loading=null;throw e})
+  return loading
+ }
  if($('patch').value==='velvet'){
   if(!bank)bank=Promise.all(roots.map(async root=>{
    const res=await fetch('./pads/'+root+'.flac')
@@ -192,6 +312,7 @@ function voice(n,t,end,buffers){
  }
 }
 function stop(){
+ retire()
  token++;run=null;clearInterval(timer);cancelAnimationFrame(frame)
  for(const {src,g} of voices){
   const t=ctx.currentTime
@@ -207,6 +328,7 @@ function schedule(){
  if(!r)return
  const now=ctx.currentTime
  if(now>=r.until){stop();notice('Finished');return}
+ if(r.lab)return
  while(r.next<now+.18){
   const e=r.events[r.index]
   if(e&&r.base+e.end/1000>now)voice(e.n,Math.max(now,r.next),r.base+e.end/1000,r.buffers)
@@ -246,6 +368,7 @@ async function start(index=0,preview=false){
   if(!events.length){notice('This selection contains only rests.');return}
   run={start:index,origin,base:origin,bar,lines,buffers,duration,events,index:0,next:origin+events[0].start/1000,repeat,until:repeat?Infinity:origin+duration+Number($('release').value)/100}
   $('play').textContent='■ Stop';notice(preview?'Previewing bar '+(index+1):'Playing · '+(buffers?'Velvet stereo samples':'Air wavetable'))
+  if(patchIndex>=0){run.lab=true;install()}
   schedule();timer=setInterval(schedule,45);paint()
  }catch(e){if(id===token){stop();notice('Audio unavailable. Retry or choose Air for local synthesis.');console.error(e)}}
 }
@@ -254,7 +377,13 @@ $('stop').onclick=()=>{stop();notice('Stopped')}
 $('hear').onclick=()=>{if(ready())start(selected,true)}
 for(const key of [...settings,'loop']){
  $(key).onchange=()=>{
-  if(['volume','tone'].includes(key))levels()
+  if(key==='patch'){
+   const live=run?.lab
+   if(live&&$('patch').value.startsWith('lab')){
+    retire();setPatch();install()
+   }else{stop();setPatch();notice('Press Play to hear changes.')}
+  }
+  else if(['volume','tone'].includes(key))levels()
   else {stop();if(key==='mode')render();notice('Press Play to hear changes.')}
   save()
  }

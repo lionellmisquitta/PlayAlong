@@ -15,22 +15,29 @@ textarea{width:100%;background:#111516;margin:12px 0 6px;resize:vertical;font:16
 .cell.selected{border-color:var(--lime)}.cell.live{background:#c8f2ab;color:#152415}.live small,.live em{color:#304324}
 #notice{color:var(--gold);min-height:20px;margin:6px 0}#ch,#manual{width:155px}#clock{font-variant-numeric:tabular-nums;color:var(--lime)}#scope{width:130px;height:40px}#deck{position:sticky;top:0;z-index:2;background:#101314;padding:10px 0}
 @media(max-width:720px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet{padding:11px}header,main{padding:12px 3%}header a{font-size:13px;padding:3px}.row{gap:6px}button,select,input{padding:8px}#scope{display:none}.cell{padding:10px}#deck{position:static}}
+#editor{background:#1b2329;border:1px solid var(--line);border-radius:14px;padding:14px;margin:16px 0}#editor summary{cursor:pointer;color:var(--lime);font-weight:600}#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}#knobs input{display:block;width:100%;min-height:32px;margin:0}#knobs small,#memory{font-size:12px}output{float:right;color:var(--lime);font-variant-numeric:tabular-nums}#wave{height:116px;background:#12191b;border-radius:10px;margin:14px 0}#compare[aria-pressed=true]{background:var(--lime);color:#111}
+
+[hidden]{display:none!important}#editor .row{margin:12px 0}#knobs input{margin:0}
 </style></head><body>
-<header><strong><i>∿</i> PlayAlong</strong><nav><a href="./chord-lab.html">Chord Lab</a> <a href="./chord-lab.html#takes">Reference takes</a></nav></header>
+<header><strong><i>∿</i> PlayAlong</strong><nav><a href="sound-lab/">Sound Lab</a><a href="./chord-lab.html">Chord Lab</a> <a href="./chord-lab.html#takes">Reference takes</a></nav></header>
 <main>
 <div class="split"><h1>Arranger</h1><span id="saved"></span><button id="export">↓ Export pad MIDI</button></div>
 <div class="row" id="deck"><button class="go" id="play">▶ Play</button><button id="stop">■ Stop</button><label>BPM <input id="bpm" type="number" min="35" max="240" value="78"></label><button id="tap">Tap</button>
 <select id="meter" aria-label="Time signature"><option>4/4</option><option>3/4</option><option>6/8</option></select>
 <label><input type="checkbox" id="loop" checked> Loop</label><span id="clock">Ready</span></div>
-<section class="sheet"><div class="split"><h2>Chord chart</h2><small>Separate bars with | and split beats with spaces. Use – for silence.</small></div>
+<section class="sheet"><div class="split"><h2>Chord chart</h2><small>Use | between bars. In 4/4 try Cmaj7 (2), G7 (2). Use – for silence.</small></div>
 <textarea id="chart" rows="2" aria-label="Chord progression" spellcheck="false">Cmaj7 | Am7 | Dm9 | G13 | Em7 | A7 | Dm7 | G7</textarea>
 <div class="split"><small id="count"></small><div class="row"><button id="undo">Undo</button><button id="apply">Apply chart</button></div></div>
 </section>
 <section class="sheet">
-<div class="split"><div class="row"><h2>Pad</h2><select id="patch" aria-label="Pad sound"><option value="velvet">Velvet · stereo samples</option><option value="air">Air · live wavetable</option></select><button id="hear">▷ Audition</button></div><canvas id="scope" width="260" height="80" aria-label="Output waveform"></canvas>
+<div class="split"><div class="row"><h2>Pad</h2><select id="patch" aria-label="Pad sound"><option value="lab0">Cashmere</option><option value="lab1">Hushed strings</option><option value="lab2">Chapel</option><option value="lab3">Night tide</option><option value="velvet">Velvet · stereo samples</option><option value="air">Air · live wavetable</option></select><button id="hear">▷ Audition</button></div><canvas id="scope" width="260" height="80" aria-label="Output waveform"></canvas>
 <label>Volume <input type="range" id="volume" value="38"></label></div>
 <div class="row" style="margin-top:12px"><label>Play <select id="mode"><option value="1">Every chord</option><option value="2">Hold 2 bars</option><option value="4">Hold 4 bars</option><option value="manual">Manual pad lane</option></select></label>
 <label>Attack <input type="range" id="attack" min="1" max="90" value="22"></label><label>Release <input type="range" id="release" min="5" max="200" value="90"></label><label>Tone <input type="range" id="tone" value="46"></label></div>
+<details id="editor" hidden><summary id="patchName">Wavetable</summary>
+<svg style="width:100%" id="wave" viewBox="0 0 360 120" preserveAspectRatio="none" aria-label="Waveform at centre and sweep limits" fill="none" stroke="#bcf1cd"><path d="M0 60H360" opacity=".15"/><polyline id="lo" opacity=".32"/><polyline id="hi" opacity=".32"/><polyline id="mid" stroke-width="1.6"/></svg>
+<div id="knobs"></div><div class="row"><button id="compare">Hear original</button><button id="reset">Reset patch</button><small id="memory"></small></div>
+<small>Position blends two frames. The faint lines show the sweep limits. At 0% or 100% the wave stays still.</small></details>
 <p id="notice" role="status"></p>
 </section>
 <div class="split"><h2>Bars <small> / chords</small></h2><small style="color:#ffd19e">Gold shows what the pad plays</small></div>
@@ -39,4 +46,4 @@ textarea{width:100%;background:#111516;margin:12px 0 6px;resize:vertical;font:16
 <p>Editing the pad switches to manual mode. A blank follows the chart. Use – for a rest.</p>
 <div class="row"><button id="add">+ Insert</button><button id="duplicate">Duplicate</button><button id="left">← Move</button><button id="right">Move →</button><button id="remove">Remove</button></div></section>
 <details><summary>Chord notation and playback</summary><p>Try F♯m7, Bbmaj9, Dm7b5, G7b9, C/E or G13. Chords divide a bar equally. Holds use the first chord of each group. Repeated notes sustain. In 6/8 the tempo counts dotted quarters. Tap four times to set it. Play starts at bar 1. Tap a bar during playback to jump. Audition previews the selected pad bar. Applying a new chart keeps manual cues by bar number. Edits save in this browser.</p></details>
-</main><script src="arranger.js"></script></body></html>
+</main><script src="sound-lab/sounds.js"></script><script src="arranger.js?v=wave1"></script></body></html>
