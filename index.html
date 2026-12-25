@@ -11,7 +11,7 @@
 <header><div class="brand"><div class="mark">∿</div><div><div class="name">PlayAlong</div><div class="small">Chord Lab</div></div></div><button id="openRef">Reference takes</button><div class="actions" id="studioActions"><button id="prec" class="on">Precision</button><button id="fast">Live</button><button class="primary" id="listen">Start listening</button><button id="cam">Camera off</button><button class="rec" id="record" disabled>● Record take</button></div></header>
 <section id="bench" class="workspace" hidden>
 <style>
-[hidden]{display:none!important}#bench{max-width:1100px}#bench h2{letter-spacing:-.7px;font-size:25px}#bench .bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}#bench input,#bench select{background:#101715;color:white;border:1px solid #ffffff35;border-radius:8px;padding:11px;min-width:0}#bench input[type=file]{padding:0}#bench .file{background:#22272b;padding:11px}#bench button{min-height:42px}#graph{width:100%;height:180px;display:block;touch-action:none;border-radius:12px;background:#121916}#bench .well{padding:16px;border-radius:16px;border:1px solid var(--line);background:#191e1d;margin:14px 0}#readout{font:22px monospace;color:#b9dfbd}#bench .list{max-height:240px;overflow:auto}#bench .list button{margin:3px;font-variant-numeric:tabular-nums}#bench .list button.sel{background:#b9dfbd;color:#102018}#result{line-height:1.65;white-space:pre-line}#bench .help{font-size:13px}#labNotice{color:#efcf98}#bench input[type=number]{width:105px}#bench .bar label{display:flex;align-items:center;gap:6px}#bench .file input{height:100%}
+[hidden]{display:none!important}#bench{max-width:1100px}#bench h2{letter-spacing:-.7px;font-size:25px}#bench .bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}#bench input,#bench select{background:#101715;color:white;border:1px solid #ffffff35;border-radius:8px;padding:11px;min-width:0}#bench input[type=file]{padding:0}#bench .file{background:#22272b;padding:11px}#bench button{min-height:42px}#graph{width:100%;height:276px;display:block;touch-action:none;border-radius:12px;background:#121916}#bench .well{padding:16px;border-radius:16px;border:1px solid var(--line);background:#191e1d;margin:14px 0}#readout{font:22px monospace;color:#b9dfbd}#bench .list{max-height:240px;overflow:auto}#bench .list button{margin:3px;font-variant-numeric:tabular-nums}#bench .list button.sel{background:#b9dfbd;color:#102018}#result{line-height:1.65;white-space:pre-line}#bench .help{font-size:13px}#labNotice{color:#efcf98}#bench input[type=number]{width:105px}#bench .bar label{display:flex;align-items:center;gap:6px}#bench .file input{height:100%}
 </style>
 <h2>Reference takes</h2>
 <div class="bar"><button id="captureRef" class="rec">● Record guitar</button><label class="file">Import audio<input type="file" accept="audio/*" id="importAudio"></label><label class="file">Open test file<input type="file" accept=".json" id="importTest"></label><select aria-label="Saved takes" id="takes"><option value="">Saved on this device</option></select></div>
@@ -20,9 +20,11 @@
 <div class="bar"><input id="takeName" aria-label="Take name" maxlength="80"><button id="exportTest">Export test file</button><span class="help" id="saveState"></span></div>
 <div class="well">
 <div class="bar"><button id="playRef">Play</button><select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".75">0.75×</option><option value=".5">0.5×</option></select><button id="backRef">−50 ms</button><button id="nextRef">+50 ms</button><span id="readout"></span></div>
-<canvas id="graph" aria-label="Audio waveform with your chords above and detector results below"></canvas>
+<div class="bar"><select id="track" aria-label="Track to edit"><option value="det">Detected chords</option><option selected value="labels">Intended harmony</option><option value="pads">Pad cues</option></select><button id="loopPart">Loop selection</button><button id="copyTrack">Copy harmony to empty pad track</button></div>
+<div class="help">Select a lane or a timed chord below to edit. N.C. means release on the pad lane. Pad cues are visual only. Scoring uses the original detector output.</div>
+<canvas id="graph" aria-label="Waveform, detector, intended harmony and pad cues"></canvas>
 <input type="range" id="seekRef" class="range" min="0" step=".001" aria-label="Position in take">
-<div class="help">Tap or drag to seek. Pause at a change and label the harmony until the next marker. Use N.C. for silence. The lead-in before your first marker is ignored.</div>
+<div id="nowTracks" style="line-height:1.7;color:#d6ebdd"></div><div class="help">Drag on the waveform to seek. Pause at a change and label the harmony until the next marker. Use N.C. for silence. The lead-in before your first marker is ignored.</div>
 <div class="bar"><input id="symbol" placeholder="e.g. B♭maj7" aria-label="Chord name" size="12" maxlength="24" autocomplete="off"><button class="primary" id="markRef">Add at playhead</button><button id="silenceRef">N.C.</button></div>
 <div id="markers" class="list"></div>
 <div id="editRow" class="bar" hidden><label>Seconds <input id="editTime" type="number" step=".001" min="0"></label><input id="editName" size="10" maxlength="24" aria-label="Edit chord"><button id="moveRef">Use playhead</button><button id="applyRef">Update</button><button id="removeRef">Delete</button></div>
@@ -158,41 +160,50 @@ window.addEventListener('pagehide',()=>{if(recording)stopRecording();cameraStrea
 
 (()=>{
 const b=$('bench'),studio=document.querySelector('main'),audio=new Audio(),g=$('graph'),pen=g.getContext('2d'),say=t=>$('labNotice').textContent=t;
+let looping=false;
+const rows=()=>take[$('track').value];
+function stopLoop(){looping=false;$('loopPart').textContent='Loop selection'}
+function pick(i){stopLoop();sel=i;if(i>=0)pos(rows()[i].t);render()}
+$('track').onchange=()=>pick(-1);
+$('copyTrack').onclick=()=>{if(take.pads.length||!take.labels.length)return say('Copy needs harmony markers and an empty pad lane.');take.pads=take.labels.map(m=>({...m}));$('track').value='pads';pick(-1);save()};
+$('loopPart').onclick=()=>{if(looping){stopLoop();audio.pause();return}if(sel<0)return say('Select a chord to loop first.');looping=true;$('loopPart').textContent='Stop loop';audio.currentTime=rows()[sel].t;audio.play().catch(stopLoop)};
+audio.onended=()=>{if(looping&&sel>=0){audio.currentTime=rows()[sel].t;audio.play().catch(stopLoop)}};
 let take,pcm,sel=-1,rec,url,busy=false,clock,dbRef;
 const request=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 async function library(){if(dbRef)return dbRef;let q=indexedDB.open('PlayAlongReferences',1);q.onupgradeneeded=()=>q.result.createObjectStore('takes',{keyPath:'id'});return dbRef=await request(q)}
 async function menu(){let db=await library(),list=await request(db.transaction('takes').objectStore('takes').getAll());$('takes').length=1;for(let x of list)$('takes').add(new Option(x.title,x.id));$('takes').value=take?.id||''}
 async function save(){let x=take;$('saveState').textContent='Saving…';try{let db=await library(),tx=db.transaction('takes','readwrite');tx.objectStore('takes').put(x);await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=no});await menu();$('saveState').textContent='Saved locally'}catch{$('saveState').textContent='Storage unavailable · export a backup'}}
-$('openRef').onclick=()=>{if(rec||busy||recording)return message("Finish recording first");if(b.hidden){disconnectInput();resetLab();$('listen').textContent='Start listening';$('record').disabled=true;status('READY');if(cameraStream)$('cam').click();$('studioActions').hidden=studio.hidden=true;b.hidden=false;$('openRef').textContent='Back to Chord Lab';menu().catch(()=>say('Local storage unavailable. Export each take.'))}else{audio.pause();studio.hidden=$('studioActions').hidden=false;b.hidden=true;$('openRef').textContent='Reference takes'}};
+$('openRef').onclick=()=>{if(rec||busy||recording)return message("Finish recording first");if(b.hidden){disconnectInput();resetLab();$('listen').textContent='Start listening';$('record').disabled=true;status('READY');if(cameraStream)$('cam').click();$('studioActions').hidden=studio.hidden=true;b.hidden=false;$('openRef').textContent='Back to Chord Lab';menu().catch(()=>say('Local storage unavailable. Export each take.'))}else{stopLoop();audio.pause();studio.hidden=$('studioActions').hidden=false;b.hidden=true;$('openRef').textContent='Reference takes'}};
 function lock(v){busy=v;for(const el of b.querySelectorAll('input,button,select'))el.disabled=v;$('openRef').disabled=v;g.style.pointerEvents=v?'none':''}
 const fmt=t=>Math.max(0,t).toFixed(3)+'s';
 function pos(t){audio.pause();audio.currentTime=Math.min(pcm.duration,Math.max(0,t));draw()}
 function draw(){
- if(!pcm)return;let w=g.width=Math.max(260,g.clientWidth),h=g.height=180,d=pcm.duration,t=audio.currentTime;
+ if(!pcm)return;let w=g.width=Math.max(260,g.clientWidth),h=g.height=276,d=pcm.duration,t=audio.currentTime;
  $('readout').textContent=fmt(t)+' / '+d.toFixed(1)+'s';$('seekRef').value=t;
  const data=pcm.getChannelData(0);
- pen.fillStyle='#659a8b';for(let i=0;i<w;i++){let p=0;for(let j=Math.floor(i*data.length/w);j<(i+1)*data.length/w;j+=Math.max(1,Math.floor(data.length/w/80)))p=Math.max(p,Math.abs(data[j]||0));let z=Math.max(1,Math.min(44,p*110));pen.fillRect(i,90-z,1,z*2)}
+ pen.fillStyle='#659a8b';for(let i=0;i<w;i++){let p=0;for(let j=Math.floor(i*data.length/w);j<(i+1)*data.length/w;j+=Math.max(1,Math.floor(data.length/w/80)))p=Math.max(p,Math.abs(data[j]||0));let z=Math.max(1,Math.min(44,p*110));pen.fillRect(i,48-z,1,z*2)}
  function lane(rows,y,label,color){pen.font='12px system-ui';pen.fillStyle=color;pen.fillText(label,6,y+12);rows.forEach((m,i)=>{let x=m.t*w/d,l=((rows[i+1]?.t??d)-m.t)*w/d;pen.fillStyle=color+'32';pen.fillRect(x,y+16,Math.max(1,l-1),24);pen.fillStyle=color;pen.fillRect(x,y+16,1,24);if(l>19)pen.fillText(m.ch,x+3,y+33,l-5)})}
- lane(take.labels,0,'Your chords','#b9dfbd');lane(take.pred||[],138,'Detected','#b6bfff');pen.fillStyle='#ffcb82';pen.fillRect(t*w/d,0,2,h)
+ lane(take.det,98,'Detected','#b6bfff');lane(take.labels,157,'Intended harmony · review','#b9dfbd');lane(take.pads,216,'Pad cues','#ffcb82');
+ $('nowTracks').textContent=['det','labels','pads'].map((k,i)=>['Detected','Harmony','Pad'][i]+'  '+(take[k].filter(m=>m.t<=t).at(-1)?.ch||'—')).join('     |     ');pen.fillStyle='#ffcb82';pen.fillRect(t*w/d,0,2,h)
 }
-function loop(){draw();if(!audio.paused)requestAnimationFrame(loop)}
+function loop(){if(looping&&sel>=0&&audio.currentTime>=(rows()[sel+1]?.t??pcm.duration))audio.currentTime=rows()[sel].t;draw();if(!audio.paused)requestAnimationFrame(loop)}
 audio.onplay=()=>{$('playRef').textContent='Pause';loop()};audio.onpause=()=>{$('playRef').textContent='Play';draw()};audio.onseeked=draw;
 $('playRef').onclick=()=>audio.paused?audio.play().catch(()=>say('Playback unavailable')):audio.pause();
 $('speed').onchange=()=>audio.playbackRate=+$('speed').value;
 $('seekRef').oninput=e=>pos(+e.target.value);$('backRef').onclick=()=>pos(audio.currentTime-.05);$('nextRef').onclick=()=>pos(audio.currentTime+.05);
-g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);pos(e.offsetX/g.clientWidth*pcm.duration)};g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))pos(e.offsetX/g.clientWidth*pcm.duration)};
+g.onpointerdown=e=>{if(e.offsetY>=98){$('track').value=e.offsetY<157?'det':e.offsetY<216?'labels':'pads';let t=e.offsetX/g.clientWidth*pcm.duration;pick(rows().filter(m=>m.t<=t).length-1);return}stopLoop();g.setPointerCapture(e.pointerId);pos(e.offsetX/g.clientWidth*pcm.duration)};g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))pos(e.offsetX/g.clientWidth*pcm.duration)};
 window.addEventListener('resize',draw);
 function render(){
- $('markers').replaceChildren();take.labels.forEach((m,i)=>{let btn=document.createElement('button');btn.textContent=fmt(m.t)+'  '+m.ch;btn.className=i===sel?'sel':'';btn.onclick=()=>{sel=i;pos(m.t);render()};$('markers').append(btn)});
- $('editRow').hidden=sel<0;if(sel>=0){$('editTime').value=take.labels[sel].t;$('editName').value=take.labels[sel].ch}
+ $('markers').replaceChildren();rows().forEach((m,i)=>{let btn=document.createElement('button');btn.textContent=fmt(m.t)+'  '+m.ch;btn.className=i===sel?'sel':'';btn.onclick=()=>{pick(i)};$('markers').append(btn)});
+ $('editRow').hidden=sel<0;if(sel>=0){$('editTime').value=rows()[sel].t;$('editName').value=rows()[sel].ch}
  draw()
 }
 function valid(ch){return typeof ch==='string'&&/^(N\.?C\.?|[A-G][#♯b♭]?[A-Za-z0-9♯♭#°øΔ+()\-/]*)$/i.test(ch)&&ch.length<=24}
-function change(i,t,ch){t=+t.toFixed(3);ch=ch.trim();if(!valid(ch)||!(t>=0&&t<pcm.duration))return say('Enter a chord such as Am7 or N.C. before the end.');if(take.labels.some((m,j)=>j!==i&&m.t===t))return say('Select the existing marker to edit it.');
- let m={t,ch};if(i>=0)take.labels.splice(i,1);take.labels.push(m);take.labels.sort((a,b)=>a.t-b.t);sel=take.labels.indexOf(m);$('symbol').value='';changed()}
-function changed(){say('Select any marker to adjust its time or chord.');render();report(false);save()}
+function change(i,t,ch){t=+t.toFixed(3);ch=ch.trim();if(!valid(ch)||!(t>=0&&t<pcm.duration))return say('Enter a chord such as Am7 or N.C. before the end.');if(rows().some((m,j)=>j!==i&&m.t===t))return say('Select the existing marker to edit it.');
+ let m={t,ch};if(i>=0)rows().splice(i,1);rows().push(m);rows().sort((a,b)=>a.t-b.t);sel=rows().indexOf(m);$('symbol').value='';changed()}
+function changed(){stopLoop();say('Select any marker to adjust its time or chord.');render();report(false);save()}
 $('markRef').onclick=()=>change(-1,audio.currentTime,$('symbol').value);$('symbol').onkeydown=e=>{if(e.key==='Enter')$('markRef').click()};$('silenceRef').onclick=()=>change(-1,audio.currentTime,'N.C.');
-$('moveRef').onclick=()=>$('editTime').value=audio.currentTime.toFixed(3);$('applyRef').onclick=()=>change(sel,+$('editTime').value,$('editName').value);$('removeRef').onclick=()=>{take.labels.splice(sel,1);sel=-1;changed()};
+$('moveRef').onclick=()=>$('editTime').value=audio.currentTime.toFixed(3);$('applyRef').onclick=()=>change(sel,+$('editTime').value,$('editName').value);$('removeRef').onclick=()=>{rows().splice(sel,1);sel=-1;changed()};
 $('takeName').onchange=()=>{take.title=$('takeName').value.trim()||'Guitar take';save()};
 function seekable(buf){
  const n=buf.length,raw=new ArrayBuffer(44+n*2),v=new DataView(raw);
@@ -205,26 +216,28 @@ function seekable(buf){
  return new Blob([raw],{type:'audio/wav'})
 }
 async function openTake(blob,x={},existing=false){
- lock(true);audio.pause();try{
+ stopLoop();lock(true);audio.pause();try{
  const buf=await new OfflineAudioContext(1,1,48000).decodeAudioData(await blob.arrayBuffer());
  if(buf.duration>185)throw Error("Choose a clip under three minutes.");let labels=x.labels||[];if(!Array.isArray(labels)||labels.some((m,i)=>!valid(m.ch)||!Number.isFinite(m.t)||m.t<0||m.t>=buf.duration||(i&&m.t<=labels[i-1].t)))throw Error('Invalid markers');
- pcm=buf;take={id:existing?x.id:crypto.randomUUID(),title:String(x.title||new Date().toLocaleString()),blob,labels,runs:Array.isArray(x.runs)?x.runs:[],pred:existing?x.pred:null};
+ for(const a of [x.pads??[],x.det??[],x.pred??[]])if(!Array.isArray(a)||a.some((m,i)=>!valid(m.ch)||!Number.isFinite(m.t)||m.t<0||m.t>=buf.duration||(i&&m.t<=a[i-1].t)))throw Error('Invalid track');
+ if(x.pred?.length&&x.pred[0].t!==0)throw Error('Detector must begin at zero');
+ $('track').value='labels';pcm=buf;take={id:existing?x.id:crypto.randomUUID(),title:String(x.title||new Date().toLocaleString()),blob,labels,runs:Array.isArray(x.runs)?x.runs:[],pred:x.pred?.length?x.pred:null,det:x.det??(x.pred||[]).map(m=>({...m})),pads:x.pads||[]};
  if(url)URL.revokeObjectURL(url);audio.src=url=URL.createObjectURL(seekable(buf));audio.playbackRate=+$('speed').value;
- $('editor').hidden=false;$('takeName').value=take.title;$('seekRef').max=pcm.duration;sel=-1;render();report(false);say('Seek to the first chord and add a marker.');await save()
+ $('editor').hidden=false;$('takeName').value=take.title;$('seekRef').max=pcm.duration;sel=-1;render();report(false);say(labels.length?'Review the draft markers. Tap a chord to edit or loop it.':'Seek to the first chord and add a marker.');await save()
  }catch(e){say('Could not open take. '+e.message)}finally{lock(false)}
 }
 $('takes').onchange=async e=>{let id=e.target.value;if(!id)return;let db=await library(),x=await request(db.transaction('takes').objectStore('takes').get(id));await openTake(x.blob,x,true)};
 $('importAudio').onchange=e=>{let f=e.target.files[0];if(f)openTake(f,{title:f.name});e.target.value=''};
 $('captureRef').onclick=async()=>{
  if(rec){$('captureRef').disabled=true;rec.stop();return}
- audio.pause();let stream;
+ stopLoop();audio.pause();let stream;
  try{lock(true);stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
  const chunks=[],start=performance.now();rec=new MediaRecorder(stream);rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
  rec.onstop=()=>{clearInterval(clock);stream.getTracks().forEach(t=>t.stop());let blob=new Blob(chunks,{type:rec.mimeType});rec=null;$('captureRef').textContent='● Record guitar';openTake(blob)};
  rec.start();$('captureRef').disabled=false;$('captureRef').textContent='■ Stop';say('Recording…');clock=setInterval(()=>{let t=(performance.now()-start)/1000;say('Recording · '+t.toFixed(1)+' s');if(t>=180&&rec.state==='recording')rec.stop()},200)
  }catch(e){stream?.getTracks().forEach(t=>t.stop());rec=null;lock(false);say(e.message)}
 };
-$('exportTest').onclick=async()=>{const x=take,reader=new FileReader();reader.onload=()=>{let a=document.createElement('a');a.download='PlayAlong-'+x.title.replace(/[^a-z0-9-]/gi,'_')+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'PlayAlong-1',title:x.title,audio:reader.result,labels:x.labels,runs:x.runs})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};reader.readAsDataURL(x.blob)};
+$('exportTest').onclick=async()=>{const x=take,reader=new FileReader();reader.onload=()=>{let a=document.createElement('a');a.download='PlayAlong-'+x.title.replace(/[^a-z0-9-]/gi,'_')+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'PlayAlong-1',title:x.title,audio:reader.result,labels:x.labels,pads:x.pads,det:x.det,pred:x.pred,runs:x.runs})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};reader.readAsDataURL(x.blob)};
 $('importTest').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;try{let x=JSON.parse(await f.text());if(x.format!=='PlayAlong-1'||!/^data:(audio|video|application)\//.test(x.audio))throw Error();let [head,body]=x.audio.split(',');await openTake(new Blob([Uint8Array.from(atob(body),c=>c.charCodeAt(0))],{type:head.slice(5,-7)}),x)}catch{say('Invalid PlayAlong test file')}};
 function key(ch){
  if(/^N\.?C\.?$/i.test(ch))return 'NC';
@@ -241,7 +254,7 @@ function score(labels,pred,d){
 }
 function report(log){
  const result=$('result'),buttons=$('errorsRef');buttons.replaceChildren();
- if(!take.labels.length||!take.pred){result.textContent=take.labels.length?'Ready to run. Each marker lasts until the next one or the end.':'Add a marker to score this take.';return}
+ if(!take.labels.length||!take.pred){result.textContent=take.labels.length?'Ready to run. Each marker lasts until the next one or the end.':'Add a harmony marker to score this take.';return}
  const {pct,errors}=score(take.labels,take.pred,pcm.duration),signature=JSON.stringify(take.labels),prior=take.runs.filter(r=>r?.signature===signature&&Number.isFinite(r.pct)).at(-1);
  result.textContent=pct.toFixed(1)+'% of labelled time matched'+(log&&prior?' · '+(pct-prior.pct).toFixed(1)+' points vs previous run':'')+'\n'+errors.length+' mismatch intervals · tap to review. Exact chord quality counts. N.C. includes undetected audio.';
  if(log)take.runs.push({date:new Date().toISOString(),build:'lab-1',signature,pct,pred:take.pred});
@@ -249,7 +262,8 @@ function report(log){
 }
 $('runRef').onclick=async()=>{
  if(!take.labels.length)return say('Add the first chord before running.');
- audio.pause();lock(true);say('Analysing…');
+ if(take.det.length&&JSON.stringify(take.det)!==JSON.stringify(take.pred)&&!confirm('Replace edited detector markers with a fresh run? Harmony and pads will stay intact.'))return;
+ stopLoop();audio.pause();lock(true);say('Analysing…');
  try{
  const ctx=new OfflineAudioContext(1,pcm.length+8192,48000),src=ctx.createBufferSource(),an=ctx.createAnalyser();
  an.fftSize=8192;an.smoothingTimeConstant=.16;src.buffer=pcm;src.connect(an);an.connect(ctx.destination);src.start();
@@ -271,8 +285,9 @@ $('runRef').onclick=async()=>{
  if(now-since>=100)emit(t,k)
  }
  if(done){await ctx.resume();await done}
- take.pred=pred;report(true);draw();await save();say('Run complete · 48 kHz offline replay, approximately 43 ms per frame.')
+ take.pred=pred;take.det=pred.map(m=>({...m}));sel=-1;render();report(true);draw();await save();say('Run complete · 48 kHz offline replay, approximately 43 ms per frame.')
  }catch(e){say('Test failed. '+e.message)}finally{lock(false)}
 };
 })();
 </script></body></html>
+
