@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound Lab · PlayAlong</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11151a;color:#f5f1e8;font:16px system-ui,sans-serif;--mint:#bcf1cd;--line:#344047}
+main{max-width:980px;margin:auto;padding:24px 4%}header,.row,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+header{padding-bottom:18px;border-bottom:1px solid var(--line)}header b{font-size:20px;letter-spacing:-.7px}header span,small,label,footer,p{color:#b8c2c6;font-size:14px}
+h1{font-size:clamp(28px,5vw,40px);margin:22px 0 6px;letter-spacing:-1.4px}p{margin:0 0 16px}
+input,button,textarea{font:inherit;color:inherit;background:#1b2329;border:1px solid var(--line);min-height:46px;padding:10px 14px;border-radius:12px}
+textarea{width:100%;resize:vertical;font:17px/1.6 monospace}button{cursor:pointer}button:hover{border-color:var(--mint)}
+#play{background:var(--mint);font-weight:bold;color:#11231c;min-width:112px}
+input[type=number]{width:85px}input[type=range]{accent-color:var(--mint);vertical-align:middle;width:116px;padding:0}
+.row{margin:14px 0;justify-content:start}#status{margin-left:auto;color:var(--mint);font-size:14px}#strip{display:flex;gap:7px;overflow:auto;padding-bottom:6px}#strip span{background:#212a30;padding:10px 15px;border-radius:8px;white-space:nowrap;color:#c7d0d1}#strip .live{background:#f6d3a6;color:#151718}
+#sounds{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}#sounds button{text-align:left;padding:18px;background:linear-gradient(115deg,#1e272f,#181e23);position:relative}
+#sounds button[aria-pressed=true]{border-color:var(--mint);background:#20332e;box-shadow:inset 0 0 0 1px var(--mint)}
+#sounds b{display:block;font-size:21px;letter-spacing:-.5px;margin-bottom:6px}#sounds small{display:block}#sounds i{color:var(--mint);font-style:normal;font-size:12px;text-transform:uppercase;letter-spacing:1.2px}
+svg{display:block;width:100%;height:55px;margin:4px 0}footer{border-top:1px solid var(--line);padding:15px 0}a{color:var(--mint)}
+@media(max-width:600px){main{padding:16px 4%}#sounds button{padding:11px}#sounds b{font-size:17px}#sounds small{font-size:12px}#sounds i{font-size:10px}.row{gap:9px}#status{margin:0}input[type=range]{width:88px}svg{height:38px}}
+</style></head><body><main><header><b>∿ PlayAlong</b><span>Sound Lab &nbsp; / &nbsp; WebAssembly test</span></header>
+<h1>Audition pads</h1><p>Use | between bars. In 4/4, try Cmaj7 (2), G7 (2) or Cmaj7,Cmaj7,G7,G7.</p>
+<textarea rows="2" id="chart" aria-label="Chord progression" spellcheck="false">Cmaj7 | Am7 | Dm9 | G13</textarea>
+<div class="row"><button id="play">▶ Play</button><label>BPM <input type="number" id="tempo" min="35" max="220" value="76"></label><label>Level <input id="level" type="range" value="42"></label><span id="status" role="status">Ready</span></div>
+<div id="strip"></div>
+<div id="sounds"></div>
+<p>Switch pads as the chart loops. Shared notes sustain across chord changes. Your chart stays in this browser.</p>
+<footer><span>Original patches · GPLv3+</span><a href="https://github.com/lionellmisquitta/PlayAlong/tree/main/sound-lab">Source &amp; credits</a><a href="COPYING">License</a></footer>
+</main><script src="chart.js"></script><script src="sounds.js"></script><script src="lab.js"></script></body></html>
