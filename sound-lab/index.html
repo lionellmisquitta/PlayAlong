@@ -15,12 +15,17 @@ input[type=number]{width:85px}input[type=range]{accent-color:var(--mint);vertica
 #sounds b{display:block;font-size:21px;letter-spacing:-.5px;margin-bottom:6px}#sounds small{display:block}#sounds i{color:var(--mint);font-style:normal;font-size:12px;text-transform:uppercase;letter-spacing:1.2px}
 svg{display:block;width:100%;height:55px;margin:4px 0}footer{border-top:1px solid var(--line);padding:15px 0}a{color:var(--mint)}
 @media(max-width:600px){main{padding:16px 4%}#sounds button{padding:11px}#sounds b{font-size:17px}#sounds small{font-size:12px}#sounds i{font-size:10px}.row{gap:9px}#status{margin:0}input[type=range]{width:88px}svg{height:38px}}
+details{background:#1b2329;border:1px solid var(--line);border-radius:14px;padding:14px;margin:16px 0}summary{cursor:pointer;color:var(--mint);font-weight:600}#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}#knobs input{display:block;width:100%;min-height:32px;margin:0}#knobs small,#memory{font-size:12px}output{float:right;color:var(--mint);font-variant-numeric:tabular-nums}#wave{height:116px;background:#12191b;border-radius:10px;margin:14px 0}#compare[aria-pressed=true]{background:var(--mint);color:#111}
 </style></head><body><main><header><b>∿ PlayAlong</b><span>Sound Lab &nbsp; / &nbsp; WebAssembly test</span></header>
 <h1>Audition pads</h1><p>Use | between bars. In 4/4, try Cmaj7 (2), G7 (2) or Cmaj7,Cmaj7,G7,G7.</p>
 <textarea rows="2" id="chart" aria-label="Chord progression" spellcheck="false">Cmaj7 | Am7 | Dm9 | G13</textarea>
 <div class="row"><button id="play">▶ Play</button><label>BPM <input type="number" id="tempo" min="35" max="220" value="76"></label><label>Level <input id="level" type="range" value="42"></label><span id="status" role="status">Ready</span></div>
 <div id="strip"></div>
+<details><summary id="patchName">Wavetable</summary>
+<svg id="wave" viewBox="0 0 360 120" preserveAspectRatio="none" aria-label="Waveform at centre and sweep limits" fill="none" stroke="#bcf1cd"><path d="M0 60H360" opacity=".15"/><polyline id="lo" opacity=".32"/><polyline id="hi" opacity=".32"/><polyline id="mid" stroke-width="1.6"/></svg>
+<div id="knobs"></div><div class="row"><button id="compare">Hear original</button><button id="reset">Reset patch</button><small id="memory"></small></div>
+<small>Position blends two frames. The faint lines show the sweep limits. At 0% or 100% the wave stays still.</small></details>
 <div id="sounds"></div>
 <p>Switch pads as the chart loops. Shared notes sustain across chord changes. Your chart stays in this browser.</p>
 <footer><span>Original patches · GPLv3+</span><a href="https://github.com/lionellmisquitta/PlayAlong/tree/main/sound-lab">Source &amp; credits</a><a href="COPYING">License</a></footer>
-</main><script src="chart.js"></script><script src="sounds.js"></script><script src="lab.js"></script></body></html>
+</main><script src="chart.js"></script><script src="sounds.js"></script><script src="lab.js?v=2"></script></body></html>

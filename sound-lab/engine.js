@@ -12,13 +12,25 @@ class Pad extends AudioWorkletProcessor {
   this.width=this.p.detune.length
   this.filter=Math.tan(Math.PI*this.p.cut/sampleRate)
   this.sines=Float32Array.from({length:4096},(_,i)=>Math.sin(i*Math.PI/2048))
-  this.port.onmessage=e=>{if(e.data==='end')this.done=true}
+  this.cur={pos:.5,depth:.46,bend:this.p.bend,rate:this.p.rate,cut:this.p.cut,...o.settings}
+  this.target={...this.cur}
+  this.offset=0
+  this.port.onmessage=e=>{if(e.data==='end')this.done=true;else this.target=e.data}
  }
  process(inputs,outputs){
   if(this.done)return false
   const [l,r]=outputs[0],size=l.length,mem=this.mem,p=this.p
   if(currentFrame+size<this.origin)return true
   const absolute=currentFrame-this.origin
+  const v=this.cur,t=this.target,k=1-Math.exp(-size/(sampleRate*.035))
+  v.pos+=(t.pos-v.pos)*k
+  v.depth+=(t.depth-v.depth)*k
+  v.cut+=(t.cut-v.cut)*k
+  v.bend+=(t.bend-v.bend)*k
+  this.offset+=absolute*4096*(v.rate-t.rate)/sampleRate
+  v.rate=t.rate
+  const depth=Math.min(v.depth,v.pos,1-v.pos)
+  this.filter=Math.tan(Math.PI*v.cut/sampleRate)
   const pos=((absolute%this.span)+this.span)%this.span
   mem.fill(0,12288,12288+size)
   mem.fill(0,13312,13312+size)
@@ -38,10 +50,10 @@ class Pad extends AudioWorkletProcessor {
     const step=e.steps[i],seed=e.note*7.371+i*5.236
     const f=absolute*step+seed
     const phase=f-Math.floor(f)
-    const angle=absolute*4096*p.rate/sampleRate+seed*135
-    const m=.5+.46*this.sines[Math.floor(angle)&4095]
-    const next=.5+.46*this.sines[Math.floor(angle+size*4096*p.rate/sampleRate)&4095]
-    this.dsp.osc(size,phase,step,p.bend,m,(next-m)/size,a*level,(b-a)*level/size,p.left[i],p.right[i],0)
+    const angle=absolute*4096*v.rate/sampleRate+this.offset+seed*135
+    const m=v.pos+depth*this.sines[Math.floor(angle)&4095]
+    const next=v.pos+depth*this.sines[Math.floor(angle+size*4096*v.rate/sampleRate)&4095]
+    this.dsp.osc(size,phase,step,v.bend,m,(next-m)/size,a*level,(b-a)*level/size,p.left[i],p.right[i],0)
    }
   }
   this.dsp.svf(size,0,this.filter,1.48)

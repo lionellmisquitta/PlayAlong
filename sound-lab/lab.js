@@ -4,10 +4,69 @@ function drawBars(lines){
  $('strip').replaceChildren()
  lines.forEach((s,i)=>{const el=document.createElement('span');el.textContent=(i+1)+'  '+s;$('strip').append(el)})
 }
+const controls=[
+ ['pos','WT position',0,100,1,'Frame A → B'],
+ ['depth','Movement',0,100,1,'Sweep depth'],
+ ['rate','LFO rate',.01,2,.001,'Sweep speed'],
+ ['bend','Warp',-100,100,1,'Bend the wave'],
+ ['cut','Cutoff',200,9000,10,'Low-pass filter']
+]
+const defaults=patches.map(p=>({pos:50,depth:92,rate:p.rate,bend:Math.round((p.bend-.5)*1000),cut:p.cut}))
+const edits=defaults.map((d,i)=>{
+ const x={...d}
+ try{
+  const saved=JSON.parse(localStorage.getItem('lab-wave-'+i))
+  for(const [k,,min,max] of controls)if(saved&&Number.isFinite(saved[k])&&saved[k]>=min&&saved[k]<=max)x[k]=saved[k]
+ }catch{}
+ return x
+})
+let comparing=false
+function params(){
+ const d=(comparing?defaults:edits)[selected]
+ return {pos:d.pos/100,depth:d.depth/200,rate:d.rate,bend:.5+d.bend/1000,cut:d.cut}
+}
+for(const [key,name,min,max,step,hint] of controls){
+ const label=document.createElement('label')
+ label.innerHTML=name+' <output id="val-'+key+'"></output><input id="ctl-'+key+'" aria-label="'+name+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'"><small>'+hint+'</small>'
+ $('knobs').append(label)
+ $('ctl-'+key).oninput=e=>{
+  edits[selected][key]=+e.target.value
+  updateEditor()
+ }
+}
+function updateEditor(){
+ const d=(comparing?defaults:edits)[selected],p=patches[selected],v=params()
+ $('patchName').textContent=p.name+' · Wavetable'
+ $('compare').textContent=comparing?'Hear edits':'Hear original'
+ $('compare').setAttribute('aria-pressed',String(comparing))
+ for(const [k] of controls){
+  $('ctl-'+k).disabled=comparing
+  $('ctl-'+k).value=d[k]
+  $('val-'+k).textContent=d[k]+(['cut','rate'].includes(k)?' Hz':'%')
+ }
+ const table=config(p,[],1,44100).table
+ const depth=Math.min(v.depth,v.pos,1-v.pos)
+ for(const [id,m] of [['lo',v.pos-depth],['hi',v.pos+depth],['mid',v.pos]]){
+  const points=[]
+  for(let i=0;i<=360;i++){
+   const x=i/360,b=v.bend,o=2*(b-b*b)
+   const f=x**3+(3*b+o)*(x*x-x**3)+(3*b-o)*(x-2*x*x+x**3)
+   const j=1+Math.round(2048*f)
+   points.push(i+','+(60-23*((1-m)*table[j]+m*table[j+2051])).toFixed(2))
+  }
+  $(id).setAttribute('points',points.join(' '))
+ }
+ active?.node.port.postMessage(v)
+ try{localStorage.setItem('lab-wave-'+selected,JSON.stringify(edits[selected]));$('memory').textContent='Edits saved on this device'}catch{$('memory').textContent='Session only'}
+}
+$('compare').onclick=()=>{comparing=!comparing;updateEditor()}
+$('reset').onclick=()=>{edits[selected]={...defaults[selected]};comparing=false;updateEditor()}
+
 function choose(i){
- selected=i
+ selected=i;comparing=false
  Array.from($('sounds').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
  if(seq)install()
+ updateEditor()
 }
 patches.forEach((p,i)=>{
  const b=document.createElement('button')
@@ -28,7 +87,7 @@ function retire(){
 function install(){
  const p=patches[selected]
  const node=new AudioWorkletNode(ctx,'pad-engine',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{
- module:mod,origin:seq.origin,...config(p,seq.events,seq.span,ctx.sampleRate)}})
+ settings:params(),module:mod,origin:seq.origin,...config(p,seq.events,seq.span,ctx.sampleRate)}})
  node.onprocessorerror=()=>{if(active?.node===node){stop();statusText('Audio processor stopped. Press Play to restart.')}}
  const g=ctx.createGain()
  g.gain.value=0;g.gain.setTargetAtTime(1,ctx.currentTime,.055)
@@ -54,7 +113,7 @@ async function setup(){
   const res=await fetch('pad.wasm')
   if(!res.ok)throw Error('Cannot load WebAssembly')
   const compiled=await WebAssembly.compile(await res.arrayBuffer())
-  await ctx.audioWorklet.addModule('engine.js')
+  await ctx.audioWorklet.addModule('engine.js?v=2')
   mod=compiled
  }
 }
